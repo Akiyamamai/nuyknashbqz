@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0a12" />
+    <title>Private</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #0d0a12; color: #e8e0f0; font: 17px/1.4 ui-monospace, Consolas, monospace; }
+      body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
+      form { width: min(300px, 84vw); text-align: center; }
+      h1 { font-size: 26px; color: #f4a63a; margin: 14px 0 18px; }
+      input[type='password'], input[type='text'], button { box-sizing: border-box; width: 100%; font: inherit; padding: 13px 14px; margin: 6px 0; border: 2px solid #6b5f7a; border-radius: 0; background: #241c2c; color: inherit; }
+      input:focus-visible, button:focus-visible { outline: 2px solid #f4a63a; }
+      button { background: #8a3c1a; border-color: #8a3c1a; color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.6; }
+      label { display: block; font-size: 15px; color: #b8b0c0; margin: 4px 0 8px; }
+      .bar { height: 8px; margin: 14px 0 0; border: 2px solid #6b5f7a; visibility: hidden; }
+      .bar b { display: block; height: 100%; width: 0; background: #f4a63a; }
+      p { min-height: 2.8em; margin: 10px 0 0; font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <form>
+      <h1>Private</h1>
+      <div id="ask">
+        <input id="pw" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <label><input id="see" type="checkbox" /> Show password</label>
+      </div>
+      <button>Enter</button>
+      <div class="bar"><b></b></div>
+      <p role="status"></p>
+    </form>
+    <script src="./unlock.js?ea948fd5f109"></script>
+    <script>
+      const form = document.querySelector('form');
+      const pw = document.getElementById('pw');
+      const go = form.querySelector('button');
+      const bar = form.querySelector('.bar');
+      const say = (text) => (form.querySelector('p').textContent = text);
+      document.getElementById('see').onchange = (e) => (pw.type = e.target.checked ? 'text' : 'password');
+      function busy(on) {
+        go.disabled = on;
+        go.textContent = on ? 'Opening...' : 'Enter';
+        if (!on) bar.style.visibility = 'hidden';
+      }
+      function progress(part) {
+        bar.style.visibility = 'visible';
+        bar.firstChild.style.width = Math.round(part * 100) + '%';
+      }
+      function wrong() {
+        busy(false);
+        say("That password didn't work.");
+        pw.select();
+      }
+async function enter(key) {
+  await openAll(key, progress);
+  await keyStore('put', key);
+  await navigator.serviceWorker.ready;
+  location.reload();
+}
+function trouble(e) {
+  console.warn(e);
+  busy(false);
+  say('It did not arrive. Check your connection and try again.');
+}
+let kept = null;
+async function begin() {
+  if (!window.isSecureContext || !('serviceWorker' in navigator)) {
+    go.disabled = true;
+    return say('This browser cannot open this page.');
+  }
+  await navigator.serviceWorker.register('./sw.js');
+  kept = (await keyStore('get')) ?? null;
+  if (!kept) return pw.focus();
+  document.getElementById('ask').hidden = true;
+  busy(true);
+  if (await isOpen()) {
+    await navigator.serviceWorker.ready;
+    return location.reload();
+  }
+  await tryKey(kept);
+}
+async function tryKey(key) {
+  try {
+    await enter(key);
+  } catch (e) {
+    if (e.name !== 'WrongKey') return trouble(e);
+    const wasKept = kept;
+    kept = null;
+    await keyStore('delete');
+    document.getElementById('ask').hidden = false;
+    wrong();
+    if (wasKept) say('The password has changed. Please enter the new one.');
+  }
+}
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  const word = pw.value.trim();
+  if (!kept && !word) return;
+  busy(true);
+  say('');
+  try {
+    await tryKey(kept ?? (await keyFrom(word)));
+  } catch (err) {
+    trouble(err);
+  }
+};
+begin().catch(trouble);
+    </script>
+  </body>
+</html>
