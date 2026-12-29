@@ -1,6 +1,6 @@
-importScripts('./unlock.js?8aca4fc282cb');
-const DOOR_CACHE = 'nuyknashbqz-door-8aca4fc282cb';
-const DOOR = ['./', './unlock.js?8aca4fc282cb'];
+importScripts('./unlock.js?1d0125faff55');
+const DOOR_CACHE = 'nuyknashbqz-door-1d0125faff55';
+const DOOR = ['./', './unlock.js?1d0125faff55'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
