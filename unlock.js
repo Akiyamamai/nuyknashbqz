@@ -1,5 +1,7 @@
-const LOCK = {"build":"1d0125faff55","salt":"moEHR03CsICAcmNpNtRSRg==","iv":"AfEbqvThnAyfZw2I","rounds":1000000,"size":9668406};
+const LOCK = {"build":"51911e50d3e9","salt":"moEHR03CsICAcmNpNtRSRg==","iv":"nXruYJjCS/jtIV2r","rounds":1000000,"size":884213};
 const BOX_CACHE = 'nuyknashbqz-box-' + LOCK.build;
+const MORE_CACHE = 'nuyknashbqz-more';
+const PARTS = './__parts';
 const READY = './__ready';
 
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -33,37 +35,44 @@ function keyStore(what, key) {
 }
 
 const isOpen = async () => !!(await (await caches.open(BOX_CACHE)).match(READY));
-async function openAll(key, onProgress = () => {}) {
-  const res = await fetch('./data.bin?' + LOCK.build, { cache: 'no-store' });
-  if (!res.ok) throw new Error('data.bin: ' + res.status);
-  const total = LOCK.size;
+async function openFile(url, total, iv, key, onProgress = () => {}) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('not here: ' + res.status);
   const locked = new Uint8Array(total);
   let got = 0;
   for (const reader = res.body.getReader(); ; ) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (got + value.length > total) throw new Error('data.bin: wrong size');
+    if (got + value.length > total) throw new Error('wrong size');
     locked.set(value, got);
     got += value.length;
     onProgress(got / total);
   }
-  if (got !== total) throw new Error('data.bin: cut short');
+  if (got !== total) throw new Error('cut short');
   let plain;
   try {
-    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(LOCK.iv) }, key, locked);
+    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, key, locked);
   } catch {
     throw Object.assign(new Error('wrong key'), { name: 'WrongKey' });
   }
+  plain = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const headSize = new DataView(plain).getUint32(0);
-  const files = JSON.parse(new TextDecoder().decode(new Uint8Array(plain, 4, headSize)));
-  const cache = await caches.open(BOX_CACHE);
+  return { plain, headSize, head: JSON.parse(new TextDecoder().decode(new Uint8Array(plain, 4, headSize))) };
+}
+async function keepFiles({ plain, headSize, head }, cache, prefix) {
   let at = 4 + headSize;
   const puts = [];
-  for (const f of files) {
+  for (const f of head.files) {
     const body = plain.slice(at, at + f.size);
     at += f.size;
-    puts.push(cache.put('./' + f.path, new Response(body, { headers: { 'Content-Type': f.type, 'Content-Length': String(f.size) } })));
+    puts.push(cache.put(prefix + f.path, new Response(body, { headers: { 'Content-Type': f.type, 'Content-Length': String(f.size) } })));
   }
   await Promise.all(puts);
+}
+async function openAll(key, onProgress) {
+  const start = await openFile('./data.bin?' + LOCK.build, LOCK.size, LOCK.iv, key, onProgress);
+  const cache = await caches.open(BOX_CACHE);
+  await keepFiles(start, cache, './');
+  await cache.put(PARTS, new Response(JSON.stringify(start.head.parts)));
   await cache.put(READY, new Response('ok'));
 }
