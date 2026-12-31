@@ -1,6 +1,6 @@
-importScripts('./unlock.js?51911e50d3e9');
-const DOOR_CACHE = 'nuyknashbqz-door-51911e50d3e9';
-const DOOR = ['./', './unlock.js?51911e50d3e9'];
+importScripts('./unlock.js?18d23ec1cf40');
+const DOOR_CACHE = 'nuyknashbqz-door-18d23ec1cf40';
+const DOOR = ['./', './unlock.js?18d23ec1cf40'];
 
 const partList = async () => {
   const saved = await (await caches.open(BOX_CACHE)).match(PARTS);

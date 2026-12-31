@@ -1,4 +1,4 @@
-const LOCK = {"build":"51911e50d3e9","salt":"moEHR03CsICAcmNpNtRSRg==","iv":"nXruYJjCS/jtIV2r","rounds":1000000,"size":884213};
+const LOCK = {"build":"18d23ec1cf40","salt":"moEHR03CsICAcmNpNtRSRg==","iv":"oVXOsL5UKTFGqEyt","rounds":1000000,"size":899563};
 const BOX_CACHE = 'nuyknashbqz-box-' + LOCK.build;
 const MORE_CACHE = 'nuyknashbqz-more';
 const PARTS = './__parts';
